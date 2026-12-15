@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Private Customer Page — Giving Tree Lawn Care</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; background: #f4f7f1; color: #26331f; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 48px 20px; }
+  .card { background: #fff; border: 1px solid #dde5d4; border-radius: 14px; padding: 28px 24px; box-shadow: 0 2px 10px rgba(38,51,31,.06); }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #2e5b27; }
+  p { line-height: 1.55; font-size: 15px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 18px 0 6px; color: #43503c; }
+  input[type="password"] { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #c3cfb4; border-radius: 9px; }
+  button { width: 100%; margin-top: 14px; padding: 13px; font-size: 16px; font-weight: 700; color: #fff; background: #2e7d32; border: 0; border-radius: 9px; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  .err { color: #b3261e; font-size: 14px; min-height: 20px; margin-top: 10px; }
+  .lock { font-size: 34px; }
+  .small { font-size: 13px; color: #6a7763; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="lock">🔒</div>
+    <h1>Private Customer Page</h1>
+    <p>This page belongs to a Giving Tree Lawn Care customer and is <strong>password-protected</strong>. Visit history, photos, and plan details are encrypted and only open with the customer's password.</p>
+    <form id="gate">
+      <label for="pw">Password</label>
+      <input type="password" id="pw" autocomplete="current-password" required>
+      <button type="submit" id="btn">Unlock my page</button>
+      <div class="err" id="err"></div>
+    </form>
+    <p class="small">Giving Tree Lawn Care, LLC · 405-226-4100<br>If you reached this page by mistake, there's nothing here to see — no customer information is public on this site.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('gate');
+  var err = document.getElementById('err');
+  var btn = document.getElementById('btn');
+  function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    err.textContent = '';
+    btn.disabled = true; btn.textContent = 'Unlocking…';
+    var password = document.getElementById('pw').value;
+    fetch('payload.json', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (p) {
+        var enc = new TextEncoder();
+        return crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey'])
+          .then(function (baseKey) {
+            return crypto.subtle.deriveKey(
+              { name: 'PBKDF2', salt: b64(p.salt), iterations: p.iter, hash: 'SHA-256' },
+              baseKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+          })
+          .then(function (key) {
+            return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, key, b64(p.ct));
+          });
+      })
+      .then(function (plain) {
+        var html = new TextDecoder().decode(plain);
+        document.open(); document.write(html); document.close();
+      })
+      .catch(function () {
+        err.textContent = 'That password didn\'t work. Please check it and try again.';
+        btn.disabled = false; btn.textContent = 'Unlock my page';
+      });
+  });
+})();
+</script>
+</body>
+</html>
